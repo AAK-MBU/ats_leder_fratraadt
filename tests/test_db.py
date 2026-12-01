@@ -9,7 +9,7 @@ from ats_framework.processes.compare import LeaderRow
 TODAY = date(2026, 12, 1)
 
 
-def settings(with_hyphen=False):
+def settings(with_hyphen=False, status_table=""):
     return EmploymentSettings(
         connection_string="x",
         table="[dbo].[Forloeb]",
@@ -19,6 +19,7 @@ def settings(with_hyphen=False):
         status_column="[Statuskode]",
         active_status_codes=frozenset({"1", "3", "5"}),
         cpr_with_hyphen=with_hyphen,
+        status_table=status_table,
     )
 
 
@@ -28,7 +29,8 @@ def test_queries_are_chunked(monkeypatch):
     queries = db.build_employment_queries(settings(), TODAY, cprs)
     assert len(queries) == 2
     sql, params = queries[0]
-    assert sql.endswith("AND [CPR] IN (?, ?)")
+    assert sql.endswith("AND e.[CPR] IN (?, ?)")
+    assert "OUTER APPLY" not in sql
     assert params == (TODAY, TODAY, "0101011111", "0101012222")
     assert queries[1][1] == (TODAY, TODAY, "0101013333")
 
@@ -45,7 +47,7 @@ def test_fetch_uses_distinct_valid_leader_cprs(monkeypatch):
 
     def fake(_cs, queries):
         seen.extend(queries)
-        return [("0101011234", TODAY, None, 1)]
+        return [("0101011234", TODAY, None, 1, "Ansat")]
 
     monkeypatch.setattr(db, "_fetch_many", fake)
     leaders = [
@@ -55,6 +57,7 @@ def test_fetch_uses_distinct_valid_leader_cprs(monkeypatch):
     ]
     rows = db.fetch_current_employments(settings(), TODAY, leaders)
     assert len(rows) == 1
+    assert rows[0].statustekst == "Ansat"
     [(_, params)] = seen
     assert params == (TODAY, TODAY, "0101011234")
 
@@ -103,3 +106,17 @@ def test_fetch_leaders(monkeypatch):
     )
     [row] = db.fetch_leaders(source_settings())
     assert row == LeaderRow("0101011234", 10, "Anna", "az1")
+
+
+def test_status_text_is_joined():
+    [(sql, _)] = db.build_employment_queries(
+        settings(status_table="[dbo].[Status]"), TODAY, ["0101011234"]
+    )
+    assert sql == (
+        "SELECT e.[CPR], e.[Startdato], e.[Slutdato], e.[Statuskode], st.txt "
+        "FROM [dbo].[Forloeb] AS e "
+        "OUTER APPLY (SELECT TOP 1 t.[Statustekst] AS txt FROM [dbo].[Status] AS t "
+        "WHERE t.[Statuskode] = e.[Statuskode]) AS st "
+        "WHERE e.[Startdato] <= ? AND (e.[Slutdato] IS NULL OR e.[Slutdato] >= ?) "
+        "AND e.[CPR] IN (?)"
+    )

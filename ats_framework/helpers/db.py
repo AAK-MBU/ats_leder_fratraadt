@@ -130,20 +130,37 @@ def build_employment_queries(
         today: Datoen der sammenlignes med.
         cprs: Normaliserede CPR-numre (10 cifre), sorteret og uden dubletter.
 
+    Er ``status_table`` sat, hentes statusteksten med ``OUTER APPLY (SELECT
+    TOP 1 ...)``, så en linje hverken forsvinder, når koden mangler i
+    statustabellen, eller dubleres, når koden står der flere gange. Ellers
+    hentes ``NULL`` som tekst.
+
     Returns:
         Par af SQL og parametre, én pr. bid på højst ``CPR_CHUNK_SIZE`` CPR.
     """
     s = settings
+    if s.status_table:
+        text_select = "st.txt"
+        text_join = (
+            f"OUTER APPLY (SELECT TOP 1 t.{s.status_table_text_column} AS txt "
+            f"FROM {s.status_table} AS t "
+            f"WHERE t.{s.status_table_code_column} = e.{s.status_column}) AS st "
+        )
+    else:
+        text_select = "NULL"
+        text_join = ""
     queries = []
     for i in range(0, len(cprs), CPR_CHUNK_SIZE):
         chunk = [format_cpr(c, s.cpr_with_hyphen) for c in cprs[i : i + CPR_CHUNK_SIZE]]
         placeholders = ", ".join("?" * len(chunk))
         sql = (
-            f"SELECT {s.cpr_column}, {s.start_column}, {s.end_column}, {s.status_column} "
-            f"FROM {s.table} "
-            f"WHERE {s.start_column} <= ? "
-            f"AND ({s.end_column} IS NULL OR {s.end_column} >= ?) "
-            f"AND {s.cpr_column} IN ({placeholders})"
+            f"SELECT e.{s.cpr_column}, e.{s.start_column}, e.{s.end_column}, "
+            f"e.{s.status_column}, {text_select} "
+            f"FROM {s.table} AS e "
+            f"{text_join}"
+            f"WHERE e.{s.start_column} <= ? "
+            f"AND (e.{s.end_column} IS NULL OR e.{s.end_column} >= ?) "
+            f"AND e.{s.cpr_column} IN ({placeholders})"
         )
         queries.append((sql, (today, today, *chunk)))
     return queries
@@ -164,15 +181,20 @@ def fetch_current_employments(
         leaders: De registrerede ledere fra kildetabellen.
 
     Returns:
-        De aktuelle forløbslinjer med CPR, startdato, slutdato og statuskode.
+        De aktuelle forløbslinjer med CPR, startdato, slutdato, statuskode og
+        statustekst.
     """
     cprs = sorted({c for c in (normalize_cpr(r.cpr) for r in leaders) if c})
     if not cprs:
         return []
     queries = build_employment_queries(settings, today, cprs)
     rows = [
-        EmploymentRow(cpr=cpr, startdato=start, slutdato=end, statuskode=status)
-        for cpr, start, end, status in _fetch_many(settings.connection_string, queries)
+        EmploymentRow(
+            cpr=cpr, startdato=start, slutdato=end, statuskode=status, statustekst=text
+        )
+        for cpr, start, end, status, text in _fetch_many(
+            settings.connection_string, queries
+        )
     ]
     logger.info(
         "Fetched %d current employment rows for %d CPR from %s in %d queries (date %s)",

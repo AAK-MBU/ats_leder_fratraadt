@@ -18,12 +18,20 @@ def _format_date(value: str | None) -> str:
     return date.fromisoformat(value).strftime("%d-%m-%Y")
 
 
+def _format_status(data: dict) -> str:
+    """Statuskoden med statusteksten i parentes, hvis den findes."""
+    code = data.get("statuskode") or "-"
+    text = data.get("statustekst")
+    return f"{code} ({text})" if text else code
+
+
 def build_email(data: dict) -> tuple[str, str]:
     """Bygger emne og HTML-brødtekst for et kø-item.
 
     Args:
         data: Kø-itemets data med nøglerne ``lisid``, ``navn``, ``startdato``
-            (ISO-dato eller None) og ``statuskode`` (eller None).
+            (ISO-dato eller None), ``statuskode`` og ``statustekst`` (begge
+            eventuelt None).
 
     Returns:
         Emnelinjen og brødteksten.
@@ -32,7 +40,7 @@ def build_email(data: dict) -> tuple[str, str]:
         ("LISID", data.get("lisid") or ""),
         ("Navn", data.get("navn") or ""),
         ("Startdato for aktuel ansættelse", _format_date(data.get("startdato"))),
-        ("Statuskode", data.get("statuskode") or "-"),
+        ("Statuskode", _format_status(data)),
     ]
     table = "".join(
         f"<tr><th align='left'>{escape(k)}</th><td>{escape(str(v))}</td></tr>"

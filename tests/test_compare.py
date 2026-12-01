@@ -53,6 +53,7 @@ def test_inactive_status_is_queued():
                 "azident": "",
                 "startdato": "2026-11-01",
                 "statuskode": "7",
+                "statustekst": None,
             },
         }
     ]
@@ -100,3 +101,9 @@ def test_float_lisid_is_written_as_integer():
     [item] = find_resigned([LeaderRow("0101011234", 512.0, "Anna")], [], ACTIVE)
     assert item["reference"] == f"512_{NO_CURRENT_EMPLOYMENT}"
     assert item["data"]["lisid"] == "512"
+
+
+def test_status_text_is_included():
+    row = EmploymentRow("0101011234", date(2026, 11, 1), None, 7, " Fratrådt ")
+    [item] = find_resigned([LeaderRow("0101011234", 10, "Anna")], [row], ACTIVE)
+    assert item["data"]["statustekst"] == "Fratrådt"

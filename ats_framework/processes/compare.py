@@ -38,6 +38,7 @@ class EmploymentRow:
     startdato: Any
     slutdato: Any
     statuskode: Any
+    statustekst: Any = None
 
 
 def normalize_cpr(value: Any) -> str:
@@ -124,6 +125,7 @@ def build_item(leader: LeaderRow, current: EmploymentRow | None) -> dict:
             "azident": str(leader.azident) if leader.azident is not None else "",
             "startdato": start.isoformat() if start else None,
             "statuskode": normalize_status(current.statuskode) if current else None,
+            "statustekst": (to_text(current.statustekst) or None) if current else None,
         },
     }
 

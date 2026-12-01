@@ -10,9 +10,9 @@ Tjek af aktive lederregistreringer i LIS mod SD-ansættelsesdata: en ATS-proces,
 3. Sammenligner på CPR. CPR-numrene normaliseres til 10 cifre, så bindestreg og et tabt foranstillet nul ikke giver forkerte resultater.
 4. En leder er ansat, hvis mindst én aktuel linje har en statuskode i `ACTIVE_STATUS_CODES` (standard `1,3,5`). Alle andre ledere lægges på køen, også dem uden nogen aktuel linje.
 
-Et kø-item har referencen `<LISID>_<startdato>` (eller `<LISID>_ingen-aktuel-ansaettelse`) og indeholder LISID, navn, startdato og statuskode. CPR lægges ikke på køen. Referencer, der allerede findes i køen, tilføjes ikke igen, så samme fratrædelse kun meldes én gang.
+Et kø-item har referencen `<LISID>_<startdato>` (eller `<LISID>_ingen-aktuel-ansaettelse`) og indeholder LISID, navn, AZ-ident, startdato, statuskode og statustekst. CPR lægges ikke på køen. Referencer, der allerede findes i køen, tilføjes ikke igen, så samme fratrædelse kun meldes én gang.
 
-**`--process`**: sender én mail pr. item til `NOTIFY_EMAIL` med LISID, navn, startdato for den aktuelle ansættelse og statuskode.
+**`--process`**: sender én mail pr. item til `NOTIFY_EMAIL` med LISID, navn, startdato for den aktuelle ansættelse og statuskode med statustekst.
 
 **`--finalize`**: gør ikke noget.
 
@@ -30,6 +30,8 @@ Kopiér `.env.example` til `.env`, eller sæt variablerne i systemmiljøet:
 | `EMPLOYMENT_DB_CONNECTION_STRING`, `EMPLOYMENT_TABLE` | Forløbstabellen |
 | `EMPLOYMENT_CPR_COLUMN`, `EMPLOYMENT_START_COLUMN`, `EMPLOYMENT_END_COLUMN`, `EMPLOYMENT_STATUS_COLUMN` | Kolonnenavne (standard `CPR`, `Startdato`, `Slutdato`, `Statuskode`) |
 | `EMPLOYMENT_CPR_WITH_HYPHEN` | `true` hvis forløbstabellen gemmer CPR som `ddmmyy-xxxx` (standard `false`: 10 cifre) |
+| `EMPLOYMENT_STATUS_TABLE` | Valgfri tabel i samme database som forløbstabellen med statustekster. Teksten vises i mailen efter koden |
+| `EMPLOYMENT_STATUS_TABLE_CODE_COLUMN`, `EMPLOYMENT_STATUS_TABLE_TEXT_COLUMN` | Kolonnenavne i statustabellen (standard `Statuskode`, `Statustekst`) |
 | `ACTIVE_STATUS_CODES` | Statuskoder der betyder "ansat" (standard `1,3,5`) |
 | `NOTIFY_EMAIL` | Modtager(e), komma- eller semikolonsepareret |
 | `MAIL_SENDER`, `SMTP_SERVER`, `SMTP_PORT` | Valgfri. Tomme betyder, at `e-mail_noreply`, `smtp_adm_server` og `smtp_port` fra rpa.Constants bruges |

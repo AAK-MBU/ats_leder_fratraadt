@@ -34,3 +34,16 @@ def test_handle_item_sends(monkeypatch):
         "10_2026-11-01",
     )
     assert len(sent) == 1
+
+
+def test_status_text_in_email():
+    _, html = handle_item.build_email(
+        {
+            "lisid": "10",
+            "navn": "A",
+            "startdato": None,
+            "statuskode": "7",
+            "statustekst": "Fratrådt",
+        }
+    )
+    assert "7 (Fratrådt)" in html

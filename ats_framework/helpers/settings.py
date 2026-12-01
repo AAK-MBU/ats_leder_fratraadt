@@ -120,6 +120,10 @@ class EmploymentSettings:
         active_status_codes: De statuskoder, der betyder at personen er ansat.
         cpr_with_hyphen: Om CPR i forløbstabellen har formatet ``ddmmyy-xxxx``
             i stedet for 10 cifre.
+        status_table: Tabellen i samme database med statustekster, i klammer,
+            eller tom hvis statusteksten ikke hentes.
+        status_table_code_column: Kodekolonnen i statustabellen i klammer.
+        status_table_text_column: Tekstkolonnen i statustabellen i klammer.
     """
 
     connection_string: str
@@ -130,6 +134,9 @@ class EmploymentSettings:
     status_column: str
     active_status_codes: frozenset[str]
     cpr_with_hyphen: bool = False
+    status_table: str = ""
+    status_table_code_column: str = "[Statuskode]"
+    status_table_text_column: str = "[Statustekst]"
 
 
 def load_source_settings() -> SourceSettings:
@@ -172,6 +179,7 @@ def load_employment_settings() -> EmploymentSettings:
     )
     if not codes:
         raise ValueError("ACTIVE_STATUS_CODES is empty")
+    status_table = _optional("EMPLOYMENT_STATUS_TABLE", "")
     return EmploymentSettings(
         connection_string=_required("EMPLOYMENT_DB_CONNECTION_STRING"),
         table=quote_identifier(_required("EMPLOYMENT_TABLE")),
@@ -186,6 +194,13 @@ def load_employment_settings() -> EmploymentSettings:
         active_status_codes=codes,
         cpr_with_hyphen=_optional("EMPLOYMENT_CPR_WITH_HYPHEN", "false").lower()
         == "true",
+        status_table=quote_identifier(status_table) if status_table else "",
+        status_table_code_column=quote_identifier(
+            _optional("EMPLOYMENT_STATUS_TABLE_CODE_COLUMN", "Statuskode"), 1
+        ),
+        status_table_text_column=quote_identifier(
+            _optional("EMPLOYMENT_STATUS_TABLE_TEXT_COLUMN", "Statustekst"), 1
+        ),
     )
 
 
