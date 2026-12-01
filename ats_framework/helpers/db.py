@@ -74,10 +74,10 @@ def fetch_leaders(settings: SourceSettings) -> list[LeaderRow]:
         Én række pr. linje i kildetabellen med CPR, LISID og navn.
     """
     s = settings
-    sql = f"SELECT {s.cpr_column}, {s.lisid_column}, {s.name_column} FROM {s.table}"
+    sql = f"SELECT {s.cpr_column}, {s.lisid_column}, {s.name_column}, {s.azident_column} FROM {s.table}"
     rows = [
-        LeaderRow(cpr=cpr, lisid=lisid, navn=navn)
-        for cpr, lisid, navn in _fetch(s.connection_string, sql)
+        LeaderRow(cpr=cpr, lisid=lisid, navn=navn, azident=azident)
+        for cpr, lisid, navn, azident in _fetch(s.connection_string, sql)
     ]
     logger.info("Fetched %d registered leaders from %s", len(rows), s.table)
     return rows

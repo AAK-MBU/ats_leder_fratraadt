@@ -92,6 +92,7 @@ class SourceSettings:
     cpr_column: str
     lisid_column: str
     name_column: str
+    azident_column: str
 
 
 @dataclass(frozen=True)
@@ -132,6 +133,7 @@ def load_source_settings() -> SourceSettings:
         cpr_column=quote_identifier(_optional("SOURCE_CPR_COLUMN", "CPR"), 1),
         lisid_column=quote_identifier(_optional("SOURCE_LISID_COLUMN", "LISID"), 1),
         name_column=quote_identifier(_optional("SOURCE_NAME_COLUMN", "NAVN"), 1),
+        azident_column=quote_identifier(_optional("SOURCE_AZIDENT_COLUMN", "IDENT"), 1),
     )
 
 

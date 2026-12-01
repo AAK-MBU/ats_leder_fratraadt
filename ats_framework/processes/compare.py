@@ -27,6 +27,7 @@ class LeaderRow:
     cpr: Any
     lisid: Any
     navn: Any
+    azident: Any
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,7 @@ def build_item(leader: LeaderRow, current: EmploymentRow | None) -> dict:
         "data": {
             "lisid": lisid,
             "navn": str(leader.navn).strip() if leader.navn is not None else "",
+            "azident": str(leader.azident) if leader.azident is not None else "",
             "startdato": start.isoformat() if start else None,
             "statuskode": normalize_status(current.statuskode) if current else None,
         },
