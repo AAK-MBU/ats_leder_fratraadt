@@ -29,5 +29,5 @@ def collect_items() -> list[dict]:
     settings.notify_recipients()
 
     leaders = db.fetch_leaders(source)
-    employments = db.fetch_current_employments(employment, today())
+    employments = db.fetch_current_employments(employment, today(), leaders)
     return find_resigned(leaders, employments, employment.active_status_codes)

@@ -7,28 +7,61 @@ og aldrig committes.
 """
 
 import logging
+from collections.abc import Iterable
 from datetime import date
 
 from ats_framework.helpers.settings import EmploymentSettings, SourceSettings
-from ats_framework.processes.compare import EmploymentRow, LeaderRow
+from ats_framework.processes.compare import EmploymentRow, LeaderRow, normalize_cpr
 
 logger = logging.getLogger(__name__)
 
 CONNECT_TIMEOUT = 30  # sekunder
+# SQL Server tillader højst 2100 parametre pr. kald; to bruges til datoen.
+CPR_CHUNK_SIZE = 1000
 
 
-def _fetch(connection_string: str, sql: str, params: tuple = ()) -> list[tuple]:
-    """Kører en SELECT og returnerer alle rækker.
+def _fetch_many(
+    connection_string: str, queries: Iterable[tuple[str, tuple]]
+) -> list[tuple]:
+    """Kører en række SELECT-sætninger over én forbindelse.
 
     pyodbc importeres først her, så resten af pakken kan importeres og testes
     uden en ODBC-driver.
+
+    Args:
+        connection_string: ODBC-forbindelsesstrengen.
+        queries: Par af SQL og parametre.
+
+    Returns:
+        Alle rækker fra alle sætningerne.
     """
     import pyodbc  # noqa: PLC0415
 
+    rows: list[tuple] = []
     with pyodbc.connect(connection_string, timeout=CONNECT_TIMEOUT) as conn:
         cursor = conn.cursor()
-        cursor.execute(sql, params)
-        return [tuple(row) for row in cursor.fetchall()]
+        for sql, params in queries:
+            cursor.execute(sql, params)
+            rows.extend(tuple(row) for row in cursor.fetchall())
+    return rows
+
+
+def _fetch(connection_string: str, sql: str, params: tuple = ()) -> list[tuple]:
+    """Kører én SELECT og returnerer alle rækker."""
+    return _fetch_many(connection_string, [(sql, params)])
+
+
+def format_cpr(cpr: str, with_hyphen: bool) -> str:
+    """Formaterer et normaliseret CPR, som forløbstabellen gemmer det.
+
+    Args:
+        cpr: 10 cifre.
+        with_hyphen: Om formatet er ``ddmmyy-xxxx``.
+
+    Returns:
+        CPR-nummeret i forløbstabellens format.
+    """
+    return f"{cpr[:6]}-{cpr[6:]}" if with_hyphen else cpr
 
 
 def fetch_leaders(settings: SourceSettings) -> list[LeaderRow]:
@@ -50,36 +83,66 @@ def fetch_leaders(settings: SourceSettings) -> list[LeaderRow]:
     return rows
 
 
-def fetch_current_employments(
-    settings: EmploymentSettings, today: date
-) -> list[EmploymentRow]:
-    """Henter de forløbslinjer, der er aktuelle på datoen.
-
-    En linje er aktuel, når startdatoen ligger på eller før ``today``, og
-    slutdatoen er tom eller ligger på eller efter ``today``.
+def build_employment_queries(
+    settings: EmploymentSettings, today: date, cprs: list[str]
+) -> list[tuple[str, tuple]]:
+    """Bygger SELECT-sætningerne for forløbslinjerne, delt i bidder af CPR.
 
     Args:
         settings: Forløbstabellens opsætning.
         today: Datoen der sammenlignes med.
+        cprs: Normaliserede CPR-numre (10 cifre), sorteret og uden dubletter.
+
+    Returns:
+        Par af SQL og parametre, én pr. bid på højst ``CPR_CHUNK_SIZE`` CPR.
+    """
+    s = settings
+    queries = []
+    for i in range(0, len(cprs), CPR_CHUNK_SIZE):
+        chunk = [format_cpr(c, s.cpr_with_hyphen) for c in cprs[i : i + CPR_CHUNK_SIZE]]
+        placeholders = ", ".join("?" * len(chunk))
+        sql = (
+            f"SELECT {s.cpr_column}, {s.start_column}, {s.end_column}, {s.status_column} "
+            f"FROM {s.table} "
+            f"WHERE {s.start_column} <= ? "
+            f"AND ({s.end_column} IS NULL OR {s.end_column} >= ?) "
+            f"AND {s.cpr_column} IN ({placeholders})"
+        )
+        queries.append((sql, (today, today, *chunk)))
+    return queries
+
+
+def fetch_current_employments(
+    settings: EmploymentSettings, today: date, leaders: list[LeaderRow]
+) -> list[EmploymentRow]:
+    """Henter ledernes forløbslinjer, der er aktuelle på datoen.
+
+    En linje er aktuel, når startdatoen ligger på eller før ``today``, og
+    slutdatoen er tom eller ligger på eller efter ``today``. Kun linjer for
+    ledernes CPR-numre hentes.
+
+    Args:
+        settings: Forløbstabellens opsætning.
+        today: Datoen der sammenlignes med.
+        leaders: De registrerede ledere fra kildetabellen.
 
     Returns:
         De aktuelle forløbslinjer med CPR, startdato, slutdato og statuskode.
     """
-    s = settings
-    sql = (
-        f"SELECT {s.cpr_column}, {s.start_column}, {s.end_column}, {s.status_column} "
-        f"FROM {s.table} "
-        f"WHERE {s.start_column} <= ? "
-        f"AND ({s.end_column} IS NULL OR {s.end_column} >= ?)"
-    )
+    cprs = sorted({c for c in (normalize_cpr(r.cpr) for r in leaders) if c})
+    if not cprs:
+        return []
+    queries = build_employment_queries(settings, today, cprs)
     rows = [
         EmploymentRow(cpr=cpr, startdato=start, slutdato=end, statuskode=status)
-        for cpr, start, end, status in _fetch(s.connection_string, sql, (today, today))
+        for cpr, start, end, status in _fetch_many(settings.connection_string, queries)
     ]
     logger.info(
-        "Fetched %d current employment rows from %s (date %s)",
+        "Fetched %d current employment rows for %d CPR from %s in %d queries (date %s)",
         len(rows),
-        s.table,
+        len(cprs),
+        settings.table,
+        len(queries),
         today,
     )
     return rows

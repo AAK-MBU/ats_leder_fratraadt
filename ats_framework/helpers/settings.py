@@ -106,6 +106,8 @@ class EmploymentSettings:
         end_column: Slutdato-kolonnen i klammer.
         status_column: Statuskode-kolonnen i klammer.
         active_status_codes: De statuskoder, der betyder at personen er ansat.
+        cpr_with_hyphen: Om CPR i forløbstabellen har formatet ``ddmmyy-xxxx``
+            i stedet for 10 cifre.
     """
 
     connection_string: str
@@ -115,6 +117,7 @@ class EmploymentSettings:
     end_column: str
     status_column: str
     active_status_codes: frozenset[str]
+    cpr_with_hyphen: bool = False
 
 
 def load_source_settings() -> SourceSettings:
@@ -156,6 +159,8 @@ def load_employment_settings() -> EmploymentSettings:
             _optional("EMPLOYMENT_STATUS_COLUMN", "Statuskode"), 1
         ),
         active_status_codes=codes,
+        cpr_with_hyphen=_optional("EMPLOYMENT_CPR_WITH_HYPHEN", "false").lower()
+        == "true",
     )
 
 
