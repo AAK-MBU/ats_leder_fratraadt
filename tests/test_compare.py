@@ -93,3 +93,9 @@ def test_invalid_cpr_and_duplicates_are_skipped():
     ]
     employments = [emp("0101011234", date(2026, 11, 1), 7)]
     assert len(find_resigned(leaders, employments, ACTIVE)) == 1
+
+
+def test_float_lisid_is_written_as_integer():
+    [item] = find_resigned([LeaderRow("0101011234", 512.0, "Anna")], [], ACTIVE)
+    assert item["reference"] == f"512_{NO_CURRENT_EMPLOYMENT}"
+    assert item["data"]["lisid"] == "512"

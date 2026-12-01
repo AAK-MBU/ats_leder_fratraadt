@@ -58,11 +58,18 @@ def normalize_cpr(value: Any) -> str:
     return digits if len(digits) == CPR_LENGTH else ""
 
 
-def normalize_status(value: Any) -> str:
-    """Omsætter en statuskode til tekst, så ``1``, ``1.0`` og ``" 1"`` er ens."""
+def to_text(value: Any) -> str:
+    """Omsætter en værdi fra databasen til tekst, så ``1``, ``1.0`` og ``" 1"`` er ens.
+
+    Bruges til statuskoder og LISID, som kan komme som tal, float/decimal
+    eller tekst afhængigt af kolonnetypen.
+    """
     if isinstance(value, float | Decimal) and value == int(value):
         value = int(value)
     return "" if value is None else str(value).strip()
+
+
+normalize_status = to_text
 
 
 def to_date(value: Any) -> date | None:
@@ -107,7 +114,7 @@ def build_item(leader: LeaderRow, current: EmploymentRow | None) -> dict:
         ``{"reference": ..., "data": {...}}`` til ATS-køen.
     """
     start = to_date(current.startdato) if current else None
-    lisid = str(leader.lisid).strip() if leader.lisid is not None else ""
+    lisid = to_text(leader.lisid)
     return {
         "reference": f"{lisid}_{start.isoformat() if start else NO_CURRENT_EMPLOYMENT}",
         "data": {
