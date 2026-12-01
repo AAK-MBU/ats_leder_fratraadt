@@ -50,6 +50,7 @@ def test_inactive_status_is_queued():
             "data": {
                 "lisid": "10",
                 "navn": "Anna",
+                "azident": "",
                 "startdato": "2026-11-01",
                 "statuskode": "7",
             },

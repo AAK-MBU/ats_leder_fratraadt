@@ -27,7 +27,7 @@ class LeaderRow:
     cpr: Any
     lisid: Any
     navn: Any
-    azident: Any
+    azident: Any = None
 
 
 @dataclass(frozen=True)

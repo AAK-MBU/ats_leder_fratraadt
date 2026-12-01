@@ -56,3 +56,23 @@ def test_notify_recipients(monkeypatch):
     monkeypatch.setenv("NOTIFY_EMAIL", "")
     with pytest.raises(ValueError):
         settings.notify_recipients()
+
+
+def test_source_settings_filter(monkeypatch):
+    monkeypatch.setenv("SOURCE_DB_CONNECTION_STRING", "Driver=x")
+    monkeypatch.setenv("SOURCE_TABLE", "dbo.Ledere")
+    monkeypatch.setenv("SOURCE_FILTER_TABLE", "dbo.Ejer")
+    monkeypatch.delenv("SOURCE_FILTER_COLUMN", raising=False)
+    monkeypatch.delenv("SOURCE_FILTER_EXCLUDE_VALUES", raising=False)
+    s = settings.load_source_settings()
+    assert s.filter_table == "[dbo].[Ejer]"
+    assert s.filter_column == "[EJERTYPE]"
+    assert s.filter_exclude_values == ("2",)
+
+
+def test_source_settings_requires_filter_table(monkeypatch):
+    monkeypatch.setenv("SOURCE_DB_CONNECTION_STRING", "Driver=x")
+    monkeypatch.setenv("SOURCE_TABLE", "dbo.Ledere")
+    monkeypatch.delenv("SOURCE_FILTER_TABLE", raising=False)
+    with pytest.raises(ValueError, match="SOURCE_FILTER_TABLE"):
+        settings.load_source_settings()

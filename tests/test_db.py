@@ -3,7 +3,7 @@
 from datetime import date
 
 from ats_framework.helpers import db
-from ats_framework.helpers.settings import EmploymentSettings
+from ats_framework.helpers.settings import EmploymentSettings, SourceSettings
 from ats_framework.processes.compare import LeaderRow
 
 TODAY = date(2026, 12, 1)
@@ -64,3 +64,42 @@ def test_no_leaders_no_query(monkeypatch):
         db, "_fetch_many", lambda *_: (_ for _ in ()).throw(AssertionError)
     )
     assert db.fetch_current_employments(settings(), TODAY, []) == []
+
+
+def source_settings(exclude=("2",)):
+    return SourceSettings(
+        connection_string="x",
+        table="[dbo].[Ledere]",
+        cpr_column="[CPR]",
+        lisid_column="[LISID]",
+        name_column="[NAVN]",
+        azident_column="[IDENT]",
+        filter_table="[dbo].[Ejer]",
+        filter_lisid_column="[LISID]",
+        filter_column="[EJERTYPE]",
+        filter_exclude_values=exclude,
+    )
+
+
+def test_leaders_query_excludes_owner_type():
+    sql, params = db.build_leaders_query(source_settings())
+    assert sql == (
+        "SELECT s.[CPR], s.[LISID], s.[NAVN], s.[IDENT] FROM [dbo].[Ledere] AS s "
+        "WHERE NOT EXISTS (SELECT 1 FROM [dbo].[Ejer] AS f "
+        "WHERE f.[LISID] = s.[LISID] AND f.[EJERTYPE] IN (?))"
+    )
+    assert params == ("2",)
+
+
+def test_leaders_query_several_exclude_values():
+    sql, params = db.build_leaders_query(source_settings(("2", "4")))
+    assert sql.endswith("IN (?, ?))")
+    assert params == ("2", "4")
+
+
+def test_fetch_leaders(monkeypatch):
+    monkeypatch.setattr(
+        db, "_fetch", lambda _cs, _sql, _params: [("0101011234", 10, "Anna", "az1")]
+    )
+    [row] = db.fetch_leaders(source_settings())
+    assert row == LeaderRow("0101011234", 10, "Anna", "az1")

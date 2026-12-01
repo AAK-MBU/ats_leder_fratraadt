@@ -64,22 +64,59 @@ def format_cpr(cpr: str, with_hyphen: bool) -> str:
     return f"{cpr[:6]}-{cpr[6:]}" if with_hyphen else cpr
 
 
-def fetch_leaders(settings: SourceSettings) -> list[LeaderRow]:
-    """Henter alle registrerede ledere fra kildetabellen.
+def build_leaders_query(settings: SourceSettings) -> tuple[str, tuple]:
+    """Bygger SELECT-sætningen for de registrerede ledere.
+
+    Ledere, hvis LISID står i filtertabellen med en værdi i
+    ``filter_exclude_values``, sorteres fra. Filtertabellen ligger i samme
+    database som kildetabellen, så det sker i SQL. ``NOT EXISTS`` bruges i
+    stedet for en JOIN, så en leder ikke bliver til flere rækker, hvis LISID
+    står flere gange i filtertabellen.
 
     Args:
         settings: Kildetabellens opsætning.
 
     Returns:
-        Én række pr. linje i kildetabellen med CPR, LISID og navn.
+        SQL og parametre.
     """
     s = settings
-    sql = f"SELECT {s.cpr_column}, {s.lisid_column}, {s.name_column}, {s.azident_column} FROM {s.table}"
+    placeholders = ", ".join("?" * len(s.filter_exclude_values))
+    sql = (
+        f"SELECT s.{s.cpr_column}, s.{s.lisid_column}, s.{s.name_column}, "
+        f"s.{s.azident_column} "
+        f"FROM {s.table} AS s "
+        f"WHERE NOT EXISTS (SELECT 1 FROM {s.filter_table} AS f "
+        f"WHERE f.{s.filter_lisid_column} = s.{s.lisid_column} "
+        f"AND f.{s.filter_column} IN ({placeholders}))"
+    )
+    return sql, s.filter_exclude_values
+
+
+def fetch_leaders(settings: SourceSettings) -> list[LeaderRow]:
+    """Henter de registrerede ledere fra kildetabellen.
+
+    Ledere, filtertabellen sorterer fra (se ``build_leaders_query``), hentes
+    ikke.
+
+    Args:
+        settings: Kildetabellens opsætning.
+
+    Returns:
+        Én række pr. linje i kildetabellen med CPR, LISID, navn og AZ-ident.
+    """
+    sql, params = build_leaders_query(settings)
     rows = [
         LeaderRow(cpr=cpr, lisid=lisid, navn=navn, azident=azident)
-        for cpr, lisid, navn, azident in _fetch(s.connection_string, sql)
+        for cpr, lisid, navn, azident in _fetch(settings.connection_string, sql, params)
     ]
-    logger.info("Fetched %d registered leaders from %s", len(rows), s.table)
+    logger.info(
+        "Fetched %d registered leaders from %s (excluding %s in %s from %s)",
+        len(rows),
+        settings.table,
+        settings.filter_column,
+        list(settings.filter_exclude_values),
+        settings.filter_table,
+    )
     return rows
 
 

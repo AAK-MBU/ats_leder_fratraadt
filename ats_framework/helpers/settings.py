@@ -85,6 +85,13 @@ class SourceSettings:
         cpr_column: CPR-kolonnen i klammer.
         lisid_column: LISID-kolonnen i klammer.
         name_column: Navnekolonnen i klammer.
+        azident_column: AZ-ident-kolonnen i klammer.
+        filter_table: Tabellen i samme database, ledere sorteres fra efter,
+            i klammer.
+        filter_lisid_column: LISID-kolonnen i filtertabellen i klammer.
+        filter_column: Kolonnen i filtertabellen, der sorteres på, i klammer.
+        filter_exclude_values: Værdier i ``filter_column``, der sorterer en
+            leder fra.
     """
 
     connection_string: str
@@ -93,6 +100,10 @@ class SourceSettings:
     lisid_column: str
     name_column: str
     azident_column: str
+    filter_table: str
+    filter_lisid_column: str
+    filter_column: str
+    filter_exclude_values: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -125,8 +136,12 @@ def load_source_settings() -> SourceSettings:
     """Læser kildetabellens opsætning fra miljøet.
 
     Raises:
-        ValueError: Hvis en påkrævet variabel mangler, eller et navn er ugyldigt.
+        ValueError: Hvis en påkrævet variabel mangler, et navn er ugyldigt,
+            eller ``SOURCE_FILTER_EXCLUDE_VALUES`` er tom.
     """
+    exclude = tuple(parse_list(_optional("SOURCE_FILTER_EXCLUDE_VALUES", "2")))
+    if not exclude:
+        raise ValueError("SOURCE_FILTER_EXCLUDE_VALUES is empty")
     return SourceSettings(
         connection_string=_required("SOURCE_DB_CONNECTION_STRING"),
         table=quote_identifier(_required("SOURCE_TABLE")),
@@ -134,6 +149,14 @@ def load_source_settings() -> SourceSettings:
         lisid_column=quote_identifier(_optional("SOURCE_LISID_COLUMN", "LISID"), 1),
         name_column=quote_identifier(_optional("SOURCE_NAME_COLUMN", "NAVN"), 1),
         azident_column=quote_identifier(_optional("SOURCE_AZIDENT_COLUMN", "IDENT"), 1),
+        filter_table=quote_identifier(_required("SOURCE_FILTER_TABLE")),
+        filter_lisid_column=quote_identifier(
+            _optional("SOURCE_FILTER_LISID_COLUMN", "LISID"), 1
+        ),
+        filter_column=quote_identifier(
+            _optional("SOURCE_FILTER_COLUMN", "EJERTYPE"), 1
+        ),
+        filter_exclude_values=exclude,
     )
 
 
