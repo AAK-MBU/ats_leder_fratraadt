@@ -47,3 +47,16 @@ def test_status_text_in_email():
         }
     )
     assert "7 (Fratrådt)" in html
+
+
+def test_azident_in_email():
+    _, html = handle_item.build_email(
+        {
+            "lisid": "10",
+            "navn": "A",
+            "azident": "az12345",
+            "startdato": None,
+            "statuskode": "7",
+        }
+    )
+    assert "<th align='left'>AZ-ident</th><td>az12345</td>" in html

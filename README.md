@@ -12,7 +12,7 @@ Tjek af aktive lederregistreringer i LIS mod SD-ansættelsesdata: en ATS-proces,
 
 Et kø-item har referencen `<LISID>_<startdato>` (eller `<LISID>_ingen-aktuel-ansaettelse`) og indeholder LISID, navn, AZ-ident, startdato, statuskode og statustekst. CPR lægges ikke på køen. Referencer, der allerede findes i køen, tilføjes ikke igen, så samme fratrædelse kun meldes én gang.
 
-**`--process`**: sender én mail pr. item til `NOTIFY_EMAIL` med LISID, navn, startdato for den aktuelle ansættelse og statuskode med statustekst.
+**`--process`**: sender én mail pr. item til `NOTIFY_EMAIL` med LISID, navn, AZ-ident, startdato for den aktuelle ansættelse og statuskode med statustekst.
 
 **`--finalize`**: gør ikke noget.
 

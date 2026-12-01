@@ -29,7 +29,7 @@ def build_email(data: dict) -> tuple[str, str]:
     """Bygger emne og HTML-brødtekst for et kø-item.
 
     Args:
-        data: Kø-itemets data med nøglerne ``lisid``, ``navn``, ``startdato``
+        data: Kø-itemets data med nøglerne ``lisid``, ``navn``, ``azident``, ``startdato``
             (ISO-dato eller None), ``statuskode`` og ``statustekst`` (begge
             eventuelt None).
 
@@ -39,6 +39,7 @@ def build_email(data: dict) -> tuple[str, str]:
     rows = [
         ("LISID", data.get("lisid") or ""),
         ("Navn", data.get("navn") or ""),
+        ("AZ-ident", data.get("azident") or ""),
         ("Startdato for aktuel ansættelse", _format_date(data.get("startdato"))),
         ("Statuskode", _format_status(data)),
     ]
