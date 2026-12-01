@@ -8,8 +8,7 @@ from typing import Literal, overload
 
 import requests
 from automation_server_client import AutomationServerConfig, WorkItem, Workqueue
-
-from ats_framework.helpers import config
+from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +19,12 @@ def _ats_env() -> None:
     """Læser ATS' URL og token fra miljøet.
 
     Læses ved kaldet og ikke ved import, så modulet kan importeres fra tests,
-    hvor ``.env`` ikke er indlæst.
+    hvor ``load_dotenv()`` ikke er kørt.
 
     Raises:
         OSError: Hvis ``ATS_URL`` eller ``ATS_TOKEN`` ikke er sat i miljøet.
     """
-    config.load_env()
+    load_dotenv()
 
     url = os.getenv("ATS_URL")
     token = os.getenv("ATS_TOKEN")
