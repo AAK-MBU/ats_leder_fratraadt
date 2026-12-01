@@ -4,7 +4,25 @@ import logging
 import os
 import tempfile
 
+from dotenv import dotenv_values, find_dotenv, load_dotenv
+
 logger = logging.getLogger(__name__)
+
+
+def load_env() -> None:
+    """Indlæser ``.env`` uden at overskrive ikke-tomme systemvariabler.
+
+    Variabler, der er sat i systemmiljøet med en værdi, har forrang. Variabler,
+    der er sat, men tomme, udfyldes fra ``.env``. Det sker fx, når VS Code's
+    Python-udvidelse selv har indlæst ``.env`` og ikke kunne udfylde en
+    ``${...}``-reference.
+    """
+    path = find_dotenv(usecwd=True) or find_dotenv()
+    load_dotenv(path)
+    for key, value in dotenv_values(path).items():
+        if value and not os.environ.get(key, "").strip():
+            os.environ[key] = value
+
 
 MAX_RETRY = 10
 
